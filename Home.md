@@ -27,14 +27,50 @@ Docker consists of various objects that are required to fulfill the objective of
 - **Real-world example:** Like a restaurant kitchen where you have ingredients (images), cooking processes (containers), recipes (Dockerfiles), and serving systems (services)
 
 ### Main Docker Objects:
-1. **Images** - The blueprints or templates
-2. **Containers** - Running instances of images
-3. **Networks** - Communication channels between containers
-4. **Volumes** - Persistent data storage
-5. **Services** - Scaled applications across multiple containers
-6. **Swarm** - Cluster of Docker engines
+
+#### 1. **Images** - The blueprints or templates
+- **Purpose:** Read-only templates containing application code, runtime, libraries
+- **Characteristics:** Immutable, layered, shareable
+- **Real-world analogy:** Like a cookie cutter - same shape every time
+- **Common commands:** `docker build`, `docker images`, `docker pull`
+
+#### 2. **Containers** - Running instances of images  
+- **Purpose:** Executable environments where applications actually run
+- **Characteristics:** Isolated, ephemeral (unless volumes used), lightweight
+- **Real-world analogy:** Like actual cookies made from the cookie cutter
+- **Common commands:** `docker run`, `docker ps`, `docker stop`
+
+#### 3. **Networks** - Communication channels between containers
+- **Purpose:** Enable containers to communicate with each other and external world
+- **Types:** Bridge (default), host, overlay, macvlan, none
+- **Real-world analogy:** Like phone networks connecting different offices
+- **Common commands:** `docker network create`, `docker network ls`
+
+#### 4. **Volumes** - Persistent data storage
+- **Purpose:** Store data that survives container destruction
+- **Types:** Named volumes, bind mounts, tmpfs mounts
+- **Real-world analogy:** Like external hard drives that can be connected to different computers
+- **Common commands:** `docker volume create`, `docker volume ls`
+
+#### 5. **Services** - Scaled applications across multiple containers
+- **Purpose:** Define desired state for running applications across swarm
+- **Characteristics:** Scalable, self-healing, load-balanced
+- **Real-world analogy:** Like having multiple cashiers at a store during busy times
+- **Common commands:** `docker service create`, `docker service scale`
+
+#### 6. **Swarm** - Cluster of Docker engines
+- **Purpose:** Orchestrate multiple Docker hosts as a single virtual system
+- **Components:** Manager nodes, worker nodes, services, tasks
+- **Real-world analogy:** Like a company with headquarters (managers) and branches (workers)
+- **Common commands:** `docker swarm init`, `docker node ls`
 
 **Teaching Tip:** Use the analogy of a blueprint (image) vs. an actual house (container) - you can build multiple houses from one blueprint.
+
+**Interactive Exercise:** Have students identify which Docker object they would use for:
+- Storing database data permanently (Volume)
+- Running a web application (Container)
+- Connecting a web app to a database (Network)
+- Distributing an application template (Image)
 
 ---
 
@@ -66,7 +102,27 @@ Docker consists of various objects that are required to fulfill the objective of
 If you have Image A with Ubuntu base + Java
 And Image B with Ubuntu base + Python
 They share the Ubuntu base layer, saving space!
+
+Visual representation:
+┌─────────────────┬─────────────────┐
+│   Java App      │   Python App    │
+├─────────────────┼─────────────────┤
+│   Java Runtime  │  Python Runtime │
+├─────────────────┴─────────────────┤
+│        Ubuntu Base Layer          │ ← Shared!
+└───────────────────────────────────┘
 ```
+
+**Key Benefits Explained:**
+- **Storage Efficiency:** Base layer stored once, used by both images
+- **Network Efficiency:** Only different layers need to be downloaded
+- **Build Efficiency:** Unchanged layers use cache, speeding up builds
+- **Update Efficiency:** Security patches to base layer benefit all dependent images
+
+**Common Student Questions:**
+- **Q:** "How big can layers get?" **A:** No hard limit, but smaller layers are better for efficiency
+- **Q:** "Can I see individual layers?" **A:** Yes, using `docker history <image>` command
+- **Q:** "Do layers slow down containers?" **A:** No, layers are read-only and optimized for performance
 
 ### Image Relationships
 
@@ -170,6 +226,42 @@ Host Port 8080 → Container Port 80 (Apache)
 - Traffic routes to: Apache running on port 80 inside container
 
 **Teaching Note:** "We will discuss ports in detail in upcoming lessons, but remember - without port binding, your containerized web app is like a house with no address!"
+
+#### Container Networking Deep Dive
+
+**Port Binding Examples:**
+```bash
+# Single port binding
+docker run -p 8080:80 nginx
+# Maps host port 8080 to container port 80
+
+# Multiple port bindings
+docker run -p 8080:80 -p 8443:443 nginx
+# Maps both HTTP (80) and HTTPS (443) ports
+
+# Bind to specific interface
+docker run -p 127.0.0.1:8080:80 nginx
+# Only accessible from localhost
+
+# Random host port
+docker run -P nginx
+# Docker assigns random available host ports
+```
+
+**Common Port Binding Scenarios:**
+1. **Web Applications:** Port 80/443 for HTTP/HTTPS traffic
+2. **Databases:** Port 3306 (MySQL), 5432 (PostgreSQL), 27017 (MongoDB)
+3. **Development:** Port 3000 (React), 8000 (Django), 4200 (Angular)
+
+**Troubleshooting Port Issues:**
+- **Port already in use:** `docker ps` to check existing containers
+- **Cannot connect:** Verify firewall settings and port binding syntax
+- **Wrong port:** Check application documentation for default ports
+
+**Security Considerations:**
+- **Principle of least exposure:** Only expose necessary ports
+- **Use specific interfaces:** Bind to 127.0.0.1 for local-only access
+- **Avoid privileged ports:** Ports below 1024 require special permissions
 
 ---
 
@@ -279,6 +371,52 @@ Think of ordering food delivery:
 - Cleanup state
 
 **Teaching Tip:** Draw a flowchart on the board showing state transitions to help visual learners.
+
+#### Task State Monitoring and Troubleshooting
+
+**Monitoring Task States:**
+```bash
+# View service tasks and their states
+docker service ps <service-name>
+
+# Detailed task information
+docker service ps --no-trunc <service-name>
+
+# Watch task states in real-time
+watch docker service ps <service-name>
+
+# Filter tasks by state
+docker service ps --filter "desired-state=running" <service-name>
+```
+
+**Common Task State Issues:**
+
+**1. Tasks Stuck in PENDING:**
+- **Cause:** Insufficient resources (CPU, memory, disk)
+- **Solution:** Scale down replicas or add more nodes
+- **Debug:** Check `docker node ls` for node availability
+
+**2. Tasks Frequently FAILING:**
+- **Cause:** Application errors, missing dependencies, wrong configuration
+- **Solution:** Check service logs with `docker service logs <service-name>`
+- **Debug:** Test image manually with `docker run`
+
+**3. Tasks in REJECTED State:**
+- **Cause:** Node constraints not met, resource limits exceeded
+- **Solution:** Review service constraints and node labels
+- **Debug:** Use `docker node inspect <node-id>` to check node status
+
+**4. ORPHANED Tasks:**
+- **Cause:** Node disconnected from swarm for extended period
+- **Solution:** Rejoin node to swarm or remove dead nodes
+- **Debug:** Check network connectivity between swarm nodes
+
+**Best Practices for Task Management:**
+- **Health Checks:** Always define health checks for services
+- **Resource Limits:** Set appropriate CPU and memory limits
+- **Restart Policies:** Configure restart conditions for failed tasks
+- **Placement Constraints:** Use node labels for proper task placement
+- **Rolling Updates:** Update services gradually to maintain availability
 
 ---
 
@@ -400,6 +538,189 @@ Then restart Docker daemon.
 ```
 
 **Teaching Note:** "This feature is only enabled with BuildKit backend. It's like choosing different compilers for your code."
+
+### Comprehensive Dockerfile Instructions Guide
+
+**Speaker Notes:** Now let's dive deep into each Dockerfile instruction. These are the building blocks of your images.
+
+#### Essential Dockerfile Instructions:
+
+**FROM - Base Image Selection**
+```dockerfile
+# Official image (recommended)
+FROM ubuntu:20.04
+
+# Minimal base image
+FROM alpine:latest
+
+# Multi-stage build
+FROM node:16 AS build-stage
+FROM nginx:alpine AS production-stage
+
+# Scratch (empty base)
+FROM scratch
+```
+**Teaching Points:** Always use specific tags, avoid `latest` in production
+
+**RUN - Execute Commands During Build**
+```dockerfile
+# Single command
+RUN apt-get update
+
+# Multiple commands (efficient)
+RUN apt-get update && \
+    apt-get install -y curl wget && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+# Using arrays (avoids shell interpretation)
+RUN ["apt-get", "update"]
+```
+**Teaching Points:** Chain commands to reduce layers, clean up in same RUN instruction
+
+**COPY vs ADD - File Operations**
+```dockerfile
+# COPY (preferred for simple file copying)
+COPY src/ /app/
+COPY requirements.txt /app/
+
+# ADD (has extra features)
+ADD https://example.com/file.tar.gz /app/  # Downloads and extracts
+ADD local-archive.tar.gz /app/             # Auto-extracts
+
+# Best practices
+COPY package*.json ./                       # Copy dependency files first
+COPY . .                                   # Copy source code last
+```
+**Teaching Points:** Use COPY unless you need ADD's special features
+
+**WORKDIR - Set Working Directory**
+```dockerfile
+# Sets working directory for subsequent instructions
+WORKDIR /app
+
+# Creates directory if it doesn't exist
+WORKDIR /app/src
+
+# Use absolute paths
+WORKDIR /usr/local/app
+```
+**Teaching Points:** Always use WORKDIR instead of `RUN cd`
+
+**ENV - Environment Variables**
+```dockerfile
+# Single variable
+ENV NODE_ENV=production
+
+# Multiple variables
+ENV NODE_ENV=production \
+    PORT=3000 \
+    DEBUG=false
+
+# Using ARG for build-time variables
+ARG BUILD_VERSION=1.0
+ENV APP_VERSION=${BUILD_VERSION}
+```
+
+**EXPOSE - Document Port Usage**
+```dockerfile
+# Single port
+EXPOSE 80
+
+# Multiple ports
+EXPOSE 80 443
+
+# With protocol specification
+EXPOSE 80/tcp
+EXPOSE 53/udp
+```
+**Teaching Points:** EXPOSE is documentation only, doesn't actually publish ports
+
+**CMD vs ENTRYPOINT - Container Startup**
+```dockerfile
+# CMD (can be overridden)
+CMD ["nginx", "-g", "daemon off;"]
+CMD nginx -g "daemon off;"                 # Shell form (not recommended)
+
+# ENTRYPOINT (always executed)
+ENTRYPOINT ["nginx"]
+CMD ["-g", "daemon off;"]                  # Default arguments
+
+# Combined usage
+ENTRYPOINT ["python", "app.py"]
+CMD ["--port", "8000"]                     # Default arguments
+```
+
+**USER - Security Best Practice**
+```dockerfile
+# Create non-root user
+RUN adduser --disabled-password --gecos '' appuser
+
+# Switch to non-root user
+USER appuser
+
+# Numeric UID (more portable)
+USER 1000:1000
+```
+
+**VOLUME - Persistent Data**
+```dockerfile
+# Single volume
+VOLUME /data
+
+# Multiple volumes
+VOLUME ["/data", "/logs"]
+
+# Best practice: document data directories
+VOLUME /var/lib/mysql
+```
+
+**LABEL - Metadata**
+```dockerfile
+# Single label
+LABEL version="1.0"
+
+# Multiple labels
+LABEL version="1.0" \
+      description="My web application" \
+      maintainer="developer@example.com"
+
+# Standard labels
+LABEL org.opencontainers.image.source="https://github.com/user/repo"
+```
+
+**ARG - Build Arguments**
+```dockerfile
+# Define build argument
+ARG BUILD_VERSION=latest
+ARG USER_ID=1000
+
+# Use in other instructions
+FROM ubuntu:${BUILD_VERSION}
+RUN useradd -u ${USER_ID} appuser
+```
+
+#### Multi-Stage Build Example:
+```dockerfile
+# Build stage
+FROM node:16 AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+# Production stage
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]
+```
+
+**Teaching Benefits of Multi-Stage:**
+- **Smaller images:** Only production artifacts included
+- **Better security:** No build tools in final image
+- **Cleaner separation:** Build and runtime environments separated
 
 ---
 
@@ -715,6 +1036,145 @@ $ docker image prune --filter "until=24h"  # Remove images older than 24h
 
 **Teaching Analogy:** Like a library where everyone can read the same book, but if someone wants to make notes, they get their own copy to write in.
 
+### Advanced Layer Management Techniques
+
+**Speaker Notes:** Understanding advanced layer concepts helps optimize both development workflow and production performance.
+
+#### Layer Optimization Strategies:
+
+**1. Minimize Layer Count:**
+```dockerfile
+# ❌ Poor practice - creates many layers
+RUN apt-get update
+RUN apt-get install -y curl
+RUN apt-get install -y wget
+RUN apt-get clean
+
+# ✅ Good practice - single layer
+RUN apt-get update && \
+    apt-get install -y curl wget && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+```
+
+**2. Order Instructions by Change Frequency:**
+```dockerfile
+# ✅ Optimal order (least to most frequently changing)
+FROM ubuntu:20.04
+RUN apt-get update && apt-get install -y python3 pip
+COPY requirements.txt .
+RUN pip install -r requirements.txt
+COPY . .                                    # Most frequently changing
+CMD ["python3", "app.py"]
+```
+
+**3. Use .dockerignore File:**
+```dockerignore
+# Exclude unnecessary files from build context
+.git/
+node_modules/
+*.log
+.DS_Store
+README.md
+.dockerignore
+Dockerfile
+```
+
+#### Layer Inspection and Analysis:
+
+**Detailed Layer Analysis:**
+```bash
+# View layer history with sizes
+docker history --no-trunc <image-id>
+
+# Analyze layer contents
+docker run --rm -it <image-id> ls -la /
+
+# Export and examine layers
+docker save <image-id> -o image.tar
+tar -tf image.tar
+```
+
+**Layer Caching Best Practices:**
+
+**1. Dependency Layer Caching:**
+```dockerfile
+# ✅ Copy dependency files first
+COPY package.json package-lock.json ./
+RUN npm install
+
+# Then copy source code
+COPY . .
+```
+
+**2. Multi-Stage Build Caching:**
+```dockerfile
+# Cache build dependencies separately
+FROM node:16 AS dependencies
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+
+FROM node:16 AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+RUN npm run build
+
+FROM nginx:alpine
+COPY --from=dependencies /app/node_modules ./node_modules
+COPY --from=build /app/dist /usr/share/nginx/html
+```
+
+#### Troubleshooting Layer Issues:
+
+**Common Problems and Solutions:**
+
+**1. Large Image Sizes:**
+```bash
+# Identify large layers
+docker history --format "table {{.CreatedBy}}\t{{.Size}}" <image-id>
+
+# Solutions:
+# - Combine RUN instructions
+# - Remove cache files in same layer
+# - Use multi-stage builds
+# - Choose smaller base images
+```
+
+**2. Cache Misses:**
+```bash
+# Force rebuild without cache
+docker build --no-cache -t myapp .
+
+# Rebuild from specific instruction
+docker build --cache-from=myapp:latest -t myapp .
+```
+
+**3. Layer Debugging:**
+```bash
+# Inspect specific layer
+docker run --rm -it <layer-id> /bin/bash
+
+# Compare layers between images
+docker diff <container-id>
+```
+
+#### Performance Monitoring:
+
+**Build Performance Metrics:**
+```bash
+# Time build process
+time docker build -t myapp .
+
+# Monitor build context size
+docker build --progress=plain -t myapp . 2>&1 | grep "sending build context"
+
+# Use BuildKit for detailed timing
+DOCKER_BUILDKIT=1 docker build --progress=plain -t myapp .
+```
+
 ---
 
 ## Docker Registry and Docker Hub
@@ -851,6 +1311,103 @@ Examples:
 - **Vulnerability Scanning:** Security analysis of images
 
 **Teaching Note:** "Private repositories are not searchable through docker search command."
+
+#### Docker Hub Advanced Features
+
+**Speaker Notes:** Docker Hub offers many enterprise-grade features that students should know about for professional development.
+
+**Automated Builds:**
+- **Trigger:** Automatic builds from GitHub/Bitbucket repositories
+- **Configuration:** Dockerfile location, build context, tag rules
+- **Benefits:** Ensures images are always up-to-date with source code
+
+**Example Automated Build Setup:**
+```yaml
+# Build configuration example
+source: /
+dockerfile: Dockerfile
+tag_rules:
+  - source_type: branch
+    source: main
+    docker_tag: latest
+  - source_type: tag
+    source: /^v[0-9.]+$/
+    docker_tag: '{sourceref}'
+```
+
+**Webhooks Integration:**
+```bash
+# Example webhook payload after successful build
+{
+  "push_data": {
+    "pushed_at": "2023-01-01T00:00:00Z",
+    "images": ["myuser/myapp:latest"],
+    "pusher": "myuser"
+  },
+  "repository": {
+    "name": "myapp",
+    "namespace": "myuser",
+    "repo_url": "https://hub.docker.com/r/myuser/myapp"
+  }
+}
+```
+
+**Vulnerability Scanning:**
+- **Automatic:** Scans images for known security vulnerabilities
+- **Reporting:** Detailed reports with severity levels and remediation advice
+- **Integration:** Can block deployments based on scan results
+
+**Docker Hub Teams and Organizations:**
+```bash
+# Organization structure example
+myorg/
+├── frontend-team/
+│   ├── web-app:latest
+│   └── mobile-app:v2.1
+├── backend-team/
+│   ├── api-server:latest
+│   └── auth-service:v1.5
+└── data-team/
+    ├── etl-pipeline:latest
+    └── analytics:v3.0
+```
+
+**Best Practices for Docker Hub:**
+
+**1. Repository Naming Convention:**
+```
+Format: [org/]name
+Examples:
+- mycompany/web-frontend
+- mycompany/api-backend-auth
+- mycompany/database-migrations
+```
+
+**2. Tagging Strategy:**
+```bash
+# Semantic versioning
+docker tag myapp:latest myuser/myapp:v1.2.3
+docker tag myapp:latest myuser/myapp:v1.2
+docker tag myapp:latest myuser/myapp:v1
+docker tag myapp:latest myuser/myapp:latest
+
+# Environment-based tagging
+docker tag myapp:latest myuser/myapp:dev
+docker tag myapp:latest myuser/myapp:staging  
+docker tag myapp:latest myuser/myapp:prod
+```
+
+**3. Repository Documentation:**
+```markdown
+# Include in Docker Hub description:
+- Purpose and functionality
+- Supported tags and architectures  
+- Environment variables
+- Volume mount points
+- Port mappings
+- Usage examples
+- Links to source code and documentation
+```
 
 ### Docker Push Operation
 
@@ -1258,6 +1815,171 @@ $ docker system df -v
 $ watch docker system df
 ```
 
+### Advanced Cleanup and Maintenance
+
+**Speaker Notes:** Professional Docker environments require sophisticated maintenance strategies beyond basic cleanup.
+
+#### Enterprise Cleanup Strategies:
+
+**1. Conditional Cleanup Scripts:**
+```bash
+#!/bin/bash
+# Advanced cleanup script with safeguards
+
+# Set disk usage threshold (80%)
+THRESHOLD=80
+CURRENT=$(df /var/lib/docker | tail -1 | awk '{print $5}' | sed 's/%//')
+
+if [ "$CURRENT" -gt "$THRESHOLD" ]; then
+    echo "Disk usage ${CURRENT}% exceeds threshold ${THRESHOLD}%"
+    
+    # Progressive cleanup steps
+    echo "Step 1: Remove dangling images"
+    docker image prune -f
+    
+    echo "Step 2: Remove stopped containers older than 24h"
+    docker container prune -f --filter "until=24h"
+    
+    echo "Step 3: Remove unused networks"
+    docker network prune -f
+    
+    # Check if more aggressive cleanup needed
+    CURRENT=$(df /var/lib/docker | tail -1 | awk '{print $5}' | sed 's/%//')
+    if [ "$CURRENT" -gt "$THRESHOLD" ]; then
+        echo "Step 4: Remove unused images older than 48h"
+        docker image prune -af --filter "until=48h"
+    fi
+    
+    echo "Cleanup complete. Current usage: ${CURRENT}%"
+else
+    echo "Disk usage ${CURRENT}% is within acceptable limits"
+fi
+```
+
+**2. Label-Based Cleanup Strategy:**
+```bash
+# Tag images with cleanup metadata
+docker build -t myapp:v1.0 --label "cleanup.policy=keep" .
+docker build -t myapp:dev --label "cleanup.policy=7days" .
+
+# Cleanup based on labels
+docker image prune --filter "label=cleanup.policy=7days" --filter "until=168h"
+```
+
+**3. Size-Based Cleanup:**
+```bash
+# Remove images larger than 1GB that haven't been used in 24h
+docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}\t{{.CreatedAt}}" | \
+grep -E "[0-9]+\.[0-9]+GB" | \
+awk '$4 < (systime() - 86400)' | \
+xargs -I {} docker rmi {}
+```
+
+#### Backup Before Cleanup:
+
+**Important Data Backup:**
+```bash
+# Backup volumes before cleanup
+docker run --rm -v myapp_data:/data -v $(pwd):/backup alpine \
+tar czf /backup/myapp_data_backup_$(date +%Y%m%d).tar.gz -C /data .
+
+# Backup container configurations
+docker inspect $(docker ps -aq) > containers_backup_$(date +%Y%m%d).json
+
+# Export important images
+docker save myapp:prod | gzip > myapp_prod_$(date +%Y%m%d).tar.gz
+```
+
+#### Monitoring and Alerting:
+
+**Disk Usage Monitoring Script:**
+```bash
+#!/bin/bash
+# Monitor Docker disk usage and send alerts
+
+DOCKER_ROOT="/var/lib/docker"
+USAGE=$(df "$DOCKER_ROOT" | tail -1 | awk '{print $5}' | sed 's/%//')
+THRESHOLD_WARNING=75
+THRESHOLD_CRITICAL=90
+
+if [ "$USAGE" -gt "$THRESHOLD_CRITICAL" ]; then
+    echo "CRITICAL: Docker disk usage at ${USAGE}%" | \
+    mail -s "Docker Disk Critical Alert" admin@company.com
+elif [ "$USAGE" -gt "$THRESHOLD_WARNING" ]; then
+    echo "WARNING: Docker disk usage at ${USAGE}%" | \
+    mail -s "Docker Disk Warning" admin@company.com
+fi
+
+# Log usage statistics
+echo "$(date): Docker disk usage: ${USAGE}%" >> /var/log/docker-usage.log
+```
+
+**System Health Checks:**
+```bash
+# Comprehensive Docker system health check
+#!/bin/bash
+echo "=== Docker System Health Check ==="
+echo "Date: $(date)"
+echo
+
+echo "Docker Version:"
+docker version --format "Server: {{.Server.Version}}, Client: {{.Client.Version}}"
+echo
+
+echo "System Resource Usage:"
+docker system df
+echo
+
+echo "Running Containers:"
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+echo
+
+echo "Recent Errors (last 24h):"
+docker events --since="24h" --filter type=container --filter event=die \
+--format "{{.Time}}: {{.Actor.Attributes.name}} died"
+echo
+
+echo "Top Resource Consuming Containers:"
+docker stats --no-stream --format "table {{.Container}}\t{{.CPUPerc}}\t{{.MemUsage}}"
+```
+
+#### Container Lifecycle Management:
+
+**Graceful Container Shutdown:**
+```bash
+# Proper container shutdown sequence
+graceful_shutdown() {
+    local container=$1
+    local timeout=${2:-30}
+    
+    echo "Gracefully stopping $container..."
+    docker stop --time=$timeout $container
+    
+    if [ $? -eq 0 ]; then
+        echo "Container $container stopped gracefully"
+    else
+        echo "Force killing $container..."
+        docker kill $container
+    fi
+}
+
+# Usage
+graceful_shutdown myapp_container 60
+```
+
+**Health Check Integration:**
+```dockerfile
+# Add health check to Dockerfile
+HEALTHCHECK --interval=30s --timeout=3s --start-period=60s --retries=3 \
+CMD curl -f http://localhost:8080/health || exit 1
+```
+
+```bash
+# Monitor container health
+docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
+docker inspect --format='{{.State.Health.Status}}' container_name
+```
+
 ---
 
 ## Conclusion and Best Practices
@@ -1311,7 +2033,245 @@ docker system df
 
 **Teaching Note:** "Keep this reference handy during your Docker journey. Practice these commands regularly to build muscle memory!"
 
+### Practical Lab Exercises and Assignments
+
+**Speaker Notes:** Hands-on practice is essential for mastering Docker. Here are structured exercises that progress from basic to advanced concepts.
+
+#### Lab Exercise 1: Basic Docker Operations
+**Objective:** Familiarize students with fundamental Docker commands
+
+**Tasks:**
+1. **Image Management:**
+   ```bash
+   # Pull different image variants
+   docker pull ubuntu:20.04
+   docker pull ubuntu:18.04
+   docker pull alpine:latest
+   
+   # Compare image sizes
+   docker images --format "table {{.Repository}}\t{{.Tag}}\t{{.Size}}"
+   ```
+
+2. **Container Lifecycle:**
+   ```bash
+   # Run interactive container
+   docker run -it ubuntu:20.04 /bin/bash
+   
+   # Run detached container
+   docker run -d --name web-server nginx:alpine
+   
+   # Monitor containers
+   docker ps -a
+   ```
+
+3. **Basic Networking:**
+   ```bash
+   # Run web server with port mapping
+   docker run -d -p 8080:80 --name my-nginx nginx:alpine
+   
+   # Test connectivity
+   curl http://localhost:8080
+   ```
+
+#### Lab Exercise 2: Building Custom Images
+**Objective:** Create and optimize Docker images using Dockerfile
+
+**Assignment: Simple Web Application**
+```dockerfile
+# Create a simple Python web app
+FROM python:3.9-alpine
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .
+EXPOSE 5000
+CMD ["python", "app.py"]
+```
+
+**Python Application (app.py):**
+```python
+from flask import Flask
+app = Flask(__name__)
+
+@app.route('/')
+def hello():
+    return '<h1>Hello from Docker!</h1><p>Container ID: ' + \
+           open('/etc/hostname').read() + '</p>'
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+```
+
+**Requirements (requirements.txt):**
+```
+Flask==2.3.2
+```
+
+**Build and Test Commands:**
+```bash
+# Build image
+docker build -t my-web-app:v1.0 .
+
+# Run container
+docker run -d -p 5000:5000 --name web-app my-web-app:v1.0
+
+# Test application
+curl http://localhost:5000
+```
+
+#### Lab Exercise 3: Multi-Container Application
+**Objective:** Understand container networking and data persistence
+
+**Docker Compose Setup (docker-compose.yml):**
+```yaml
+version: '3.8'
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    depends_on:
+      - redis
+    environment:
+      - REDIS_HOST=redis
+    
+  redis:
+    image: redis:alpine
+    volumes:
+      - redis_data:/data
+
+volumes:
+  redis_data:
+```
+
+**Updated Flask App with Redis:**
+```python
+from flask import Flask
+import redis
+import os
+
+app = Flask(__name__)
+redis_host = os.getenv('REDIS_HOST', 'localhost')
+r = redis.Redis(host=redis_host, port=6379, db=0)
+
+@app.route('/')
+def hello():
+    count = r.incr('hits')
+    return f'<h1>Hello from Docker!</h1><p>You are visitor #{count}</p>'
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
+```
+
+#### Lab Exercise 4: Production Deployment Simulation
+**Objective:** Implement production-ready Docker practices
+
+**Multi-stage Dockerfile:**
+```dockerfile
+# Build stage
+FROM node:16-alpine AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci --only=production
+
+# Production stage
+FROM node:16-alpine AS production
+RUN addgroup -g 1001 -S nodejs
+RUN adduser -S nextjs -u 1001
+WORKDIR /app
+COPY --from=build --chown=nextjs:nodejs /app .
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]
+```
+
+**Health Check Integration:**
+```dockerfile
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+CMD node healthcheck.js || exit 1
+```
+
+#### Troubleshooting Common Issues
+
+**Speaker Notes:** Prepare students for real-world problems they'll encounter.
+
+**Issue 1: Container Won't Start**
+```bash
+# Debugging steps
+docker ps -a                    # Check container status
+docker logs <container-name>    # View container logs
+docker inspect <container-name> # Examine configuration
+docker run -it <image> /bin/sh  # Interactive debugging
+```
+
+**Issue 2: Port Already in Use**
+```bash
+# Find process using port
+netstat -tulpn | grep :8080
+# Or on newer systems
+ss -tulpn | grep :8080
+
+# Kill process or use different port
+docker run -p 8081:80 nginx
+```
+
+**Issue 3: Image Build Failures**
+```bash
+# Build with verbose output
+docker build --progress=plain --no-cache -t myapp .
+
+# Check build context size
+docker build --progress=plain . 2>&1 | grep "sending build context"
+
+# Use .dockerignore to reduce context
+echo "node_modules" >> .dockerignore
+```
+
+**Issue 4: Permission Problems**
+```dockerfile
+# Fix permission issues in Dockerfile
+RUN adduser -D -s /bin/sh appuser
+RUN chown -R appuser:appuser /app
+USER appuser
+```
+
+#### Assessment Rubric
+
+**Speaker Notes:** Use this rubric to evaluate student progress and provide constructive feedback.
+
+**Basic Level (60-70%):**
+- Successfully runs pre-built containers
+- Understands basic Docker commands
+- Can expose ports and access applications
+
+**Intermediate Level (70-85%):**
+- Writes functional Dockerfiles
+- Implements proper layering strategies
+- Manages volumes and networks
+
+**Advanced Level (85-100%):**
+- Creates multi-stage builds
+- Implements security best practices
+- Troubleshoots complex issues independently
+- Optimizes images for production
+
+#### Real-World Project Ideas
+
+**Beginner Projects:**
+1. **Personal Blog:** WordPress + MySQL containers
+2. **Development Environment:** Code-server container with development tools
+3. **Static Website:** Nginx container serving static HTML/CSS
+
+**Intermediate Projects:**
+1. **Microservices API:** Multiple interconnected services
+2. **CI/CD Pipeline:** Jenkins in containers with automated builds
+3. **Monitoring Stack:** Prometheus, Grafana, and application containers
+
+**Advanced Projects:**
+1. **E-commerce Platform:** Full-stack application with multiple databases
+2. **Container Registry:** Self-hosted registry with security scanning
+3. **Kubernetes Migration:** Containerize existing applications for K8s
+
 ---
 
-*This comprehensive guide provides detailed speaker notes for teaching Docker fundamentals. Each section includes explanations, analogies, examples, and teaching tips to help students understand complex concepts in simple terms.*
-
+*This comprehensive guide provides detailed speaker notes for teaching Docker fundamentals. Each section includes explanations, analogies, examples, and teaching tips to help students understand complex concepts in simple terms. The additional content now includes practical exercises, troubleshooting guides, and real-world scenarios to enhance the learning experience.*
